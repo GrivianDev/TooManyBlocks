@@ -1,7 +1,6 @@
 #ifndef TOOMANYBLOCKS_SCENE_H
 #define TOOMANYBLOCKS_SCENE_H
 
-#include <cinttypes>
 #include <memory>
 #include <string>
 #include <typeindex>
@@ -10,13 +9,16 @@
 #include <vector>
 
 #include "engine/Updatable.h"
+#include "engine/datastructures/PolymorphicRegistry.h"
 #include "engine/scene/SceneComponent.h"
+#include "engine/scene/entities/Entity.h"
 #include "engine/scene/lights/Light.h"
+#include "engine/scene/physics/system/PhysicsSystem.h"
 #include "engine/scene/renderables/Renderable.h"
 #include "engine/scene/spatial/AABBTree.h"
 #include "engine/scene/spatial/SpatialQueriable.h"
 
-class Scene : public SpatialQueriable<Renderable*>, public Updatable {
+class Scene : public SpatialQueriable<Renderable*>, public SpatialQueriable<Collider*>, public Updatable {
     friend class SceneComponent;
 
 private:
@@ -27,12 +29,12 @@ private:
     std::unordered_map<std::string, std::unordered_set<SceneComponent*>> m_tagIndex;
     std::unordered_map<std::type_index, std::unordered_set<SceneComponent*>> m_typeIndex;
 
-    std::vector<Light*> m_lights;
-    std::vector<Updatable*> m_updatables;
-    std::vector<Renderable*> m_renderables;
+    PolymorphicRegistry<SceneComponent, Light, Updatable, Renderable, PhysicsBody, Collider> m_capabilityRegistry;
 
     AABBTree<SceneComponent*> m_spatialAabbTree;
     std::vector<SceneComponent*> m_spatialDirty;
+
+    PhysicsSystem m_physics;
 
     void onNameChanged(SceneComponent* component, const std::string& oldName, const std::string& newName);
 
@@ -53,23 +55,15 @@ public:
 
         T* ptr = object.get();
         ptr->setScene(this);
-        m_allSceneObjects.emplace(ptr, std::move(object));
 
         const std::type_index index = typeid(T);
-        m_typeIndex[index].insert(ptr);
         ptr->setName(std::string(index.name()) + "_" + std::to_string(m_typeCounter[index]++));
 
-        // Register specific types for fast iterations
-        if (Light* light = dynamic_cast<Light*>(ptr)) {
-            m_lights.push_back(light);
-        }
-        if (Updatable* updatable = dynamic_cast<Updatable*>(ptr)) {
-            m_updatables.push_back(updatable);
-        }
-        if (Renderable* renderable = dynamic_cast<Renderable*>(ptr)) {
-            m_renderables.push_back(renderable);
-        }
+        m_allSceneObjects.emplace(ptr, std::move(object));
+        m_typeIndex[index].insert(ptr);
         m_spatialDirty.push_back(ptr);
+
+        m_capabilityRegistry.registerObject(ptr);
 
         return ptr;
     }
@@ -104,14 +98,17 @@ public:
 
     inline size_t objectCount() const { return m_allSceneObjects.size(); }
 
-    inline const std::vector<Light*>& getLights() const { return m_lights; }
-
-    inline const std::vector<Updatable*>& getUpdatables() const { return m_updatables; }
-
-    inline const std::vector<Renderable*>& getRenderables() const { return m_renderables; }
+    template <typename T>
+    const std::vector<T*>& getAll() const {
+        return m_capabilityRegistry.get<T>();
+    }
 
     void query(const BoundingBox& bounds, std::function<void(Renderable*)> callback) const override;
-    
+
+    void query(const BoundingBox& bounds, std::function<void(Collider*)> callback) const override;
+
+    void updateSpatialDirtyComponents();
+
     void update(float deltaTime) override;
 };
 

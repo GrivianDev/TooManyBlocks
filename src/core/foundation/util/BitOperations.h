@@ -9,7 +9,8 @@
 #endif
 
 static_assert(
-    sizeof(unsigned int) * CHAR_BIT == 32, "This bit manipulation header enforces unsigned int to be 32 bits for safety"
+    sizeof(unsigned int) * CHAR_BIT == 32,
+    "This bit manipulation header enforces unsigned int to be 32 bits for safety"
 );
 
 #define SET_BITS(target, value, bitmask, position) \
@@ -35,6 +36,22 @@ constexpr unsigned int createMask(unsigned int numBits) {
         return UINT_MAX;  // All bits set
     }
     return (1U << numBits) - 1;
+}
+
+constexpr unsigned int count_bits(unsigned int value) {
+#if defined(__GNUC__) || defined(__clang__)  // GCC/Clang
+    return __builtin_popcount(value);
+#elif defined(_MSC_VER)  // MSVC
+    return __popcnt(value);
+#else
+    // Fallback for compilers without intrinsics
+    unsigned int count = 0;
+    while (value != 0) {
+        count += value & 1;
+        value >>= 1;
+    }
+    return count;
+#endif
 }
 
 inline unsigned int leading_zeros(unsigned int value) {

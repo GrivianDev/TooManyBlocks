@@ -100,10 +100,10 @@ void World::unloadDistantChunks(const glm::ivec3& centerChunk) {
         int distanceSq = dx * dx + dy * dy + dz * dz;
 
         if (distanceSq > chunkLoadRadiusSq) {
-            if (it->second.isMarkedForSave()) {
+            if (it->second->isMarkedForSave()) {
                 // Save chunk that will be unloaded but has changes
                 glm::ivec3 chunkPos = it->first;
-                std::shared_ptr<Block[]> blockData = std::move(it->second.m_blocks.value());
+                std::shared_ptr<Block[]> blockData = std::move(it->second->m_blocks.value());
 
                 Future<void> future(
                     [this, chunkPos, blockData]() {
@@ -118,7 +118,7 @@ void World::unloadDistantChunks(const glm::ivec3& centerChunk) {
                 future.start();
             }
             // Unload
-            m_scene.destroy(it->second.m_mesh);
+            m_scene.destroy(it->second);
             it = m_loadedChunks.erase(it);
         } else {
             ++it;  // Chunk still active
@@ -163,24 +163,25 @@ void World::loadAndRebuildNecessaryChunks(const glm::ivec3& centerChunk) {
             meshCreateFuture.dependsOn(cpuMeshBuildFuture).start();
 
             // Put placeholder chunk (Chunk with no block data / mesh)
-            Chunk placeHolder = Chunk();
-            placeHolder.m_blocks = blockGenFuture;
-            placeHolder.m_mesh = m_scene.create<ChunkMesh>(meshCreateFuture, m_chunkMaterial);
-            Transform placeholderTr = placeHolder.m_mesh->getLocalTransform();
+            Chunk* placeHolder = m_scene.create<Chunk>();
+            placeHolder->m_blocks = blockGenFuture;
+            placeHolder->attachChild(m_scene.create<ChunkMesh>(meshCreateFuture, m_chunkMaterial));
+
+            Transform placeholderTr;
             placeholderTr.setPosition(chunkPos);
-            placeHolder.m_mesh->setLocalTransform(placeholderTr);
+            placeHolder->setLocalTransform(placeholderTr);
             m_loadedChunks[chunkPos] = std::move(placeHolder);
 
-        } else if (it->second.isChanged() && !it->second.isBeingRebuild()) {
+        } else if (it->second->isChanged() && !it->second->isBeingRebuild()) {
             // Chunk already exists and needs a rebuild (and no other worker is currently rebuilding this) -> rebuild
             // only mesh data
 
             // Make copy of blockdata
             std::shared_ptr<Block[]> blocksCopy(new Block[BLOCKS_PER_CHUNK], std::default_delete<Block[]>());
-            const Block* src = it->second.blocks();
+            const Block* src = it->second->blocks();
             std::copy(src, src + BLOCKS_PER_CHUNK, blocksCopy.get());
 
-            it->second.m_changed = false;
+            it->second->m_changed = false;
 
             Future<CPURenderData<CompactChunkVertex>> cpuMeshBuildFuture(
                 [this, blocksCopy]() { return generateMeshForChunkGreedy(blocksCopy.get(), texMap); }, m_taskContext
@@ -194,7 +195,7 @@ void World::loadAndRebuildNecessaryChunks(const glm::ivec3& centerChunk) {
             );
             meshCreateFuture.dependsOn(cpuMeshBuildFuture).start();
 
-            m_loadedChunks[chunkPos].m_pendingRebuildMesh = meshCreateFuture;
+            m_loadedChunks[chunkPos]->m_pendingRebuildMesh = meshCreateFuture;
         }
     }
 }
@@ -225,8 +226,8 @@ World::~World() {
 Chunk* World::getChunk(const glm::ivec3& location) {
     auto it = m_loadedChunks.find(location);
     if (it != m_loadedChunks.end()) {
-        if (it->second.isLoaded()) {
-            return &it->second;
+        if (it->second->isLoaded()) {
+            return it->second;
         }
     }
     return nullptr;
@@ -242,7 +243,7 @@ void World::updateChunks(const glm::vec3& updateOrigin) {
     unloadDistantChunks(centerChunk);
 
     for (auto it = m_loadedChunks.begin(); it != m_loadedChunks.end(); it++) {
-        it->second.tryCommitRebuild();
+        it->second->tryCommitRebuild();
     }
 
     //  TODO Process pending changes for unloaded chunks
@@ -255,9 +256,9 @@ void World::updateChunks(const glm::vec3& updateOrigin) {
 
 void World::syncedSaveChunks() {
     for (auto& entry : m_loadedChunks) {
-        if (entry.second.isMarkedForSave()) {
-            m_cStorage.saveChunkData(entry.first, entry.second.blocks());
-            entry.second.m_isMarkedForSave = false;
+        if (entry.second->isMarkedForSave()) {
+            m_cStorage.saveChunkData(entry.first, entry.second->blocks());
+            entry.second->m_isMarkedForSave = false;
         }
     }
 }

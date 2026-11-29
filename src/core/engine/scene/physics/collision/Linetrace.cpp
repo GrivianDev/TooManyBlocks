@@ -3,7 +3,6 @@
 #include <cfloat>
 
 #include "Application.h"
-#include "Logger.h"
 #include "game/GameInstance.h"
 #include "game/world/Chunk.h"
 #include "game/world/World.h"

@@ -25,7 +25,7 @@ private:
     ChunkStorage m_cStorage;
     int m_chunkLoadingDistance;
     bool m_chunkLoadingDistanceChanged;
-    std::unordered_map<glm::ivec3, Chunk, coord_hash> m_loadedChunks;
+    std::unordered_map<glm::ivec3, Chunk*, coord_hash> m_loadedChunks;
     std::vector<glm::ivec3> m_activeChunkOffsets;
     std::shared_ptr<Material> m_chunkMaterial;
 
@@ -56,7 +56,7 @@ public:
 
     void setBlock(const glm::ivec3& position, uint16_t newBlocks);
 
-    inline std::unordered_map<glm::ivec3, Chunk, coord_hash>& loadedChunks() { return m_loadedChunks; }
+    inline std::unordered_map<glm::ivec3, Chunk*, coord_hash>& loadedChunks() { return m_loadedChunks; }
 
     inline void setChunkLoadingDistance(int distance) {
         m_chunkLoadingDistance = distance;

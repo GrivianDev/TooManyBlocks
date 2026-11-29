@@ -37,20 +37,37 @@ struct BoundingBox {
         return {glm::min(a.min, b.min), glm::max(a.max, b.max)};
     }
 
+    static constexpr BoundingBox overlap(const BoundingBox& a, const BoundingBox& b) {
+        return {glm::min(a.max, b.max), glm::max(a.min, b.min)};
+    }
+
     inline glm::vec3 center() const { return (min + max) * 0.5f; }
+
+    inline glm::vec3 halfExtents() const { return (max - min) * 0.5f; }
 
     inline BoundingBox movedBy(const glm::vec3& delta) const { return {min + delta, max + delta}; }
 
     inline BoundingBox extendedBy(float margin) const { return {min - margin, max + margin}; }
+
+    inline BoundingBox extendedBy(const glm::vec3& margin) const { return {min - margin, max + margin}; }
 
     inline bool contains(const BoundingBox& other) const {
         return min.x <= other.min.x && min.y <= other.min.y && min.z <= other.min.z && max.x >= other.max.x &&
                max.y >= other.max.y && max.z >= other.max.z;
     }
 
+    inline bool isPointInside(const glm::vec3& point) const {
+        return point.x >= min.x && point.x <= max.x && point.y >= min.y && point.y <= max.y && point.z >= min.z &&
+               point.z <= max.z;
+    }
+
     inline bool overlaps(const BoundingBox other) const {
         return min.x <= other.max.x && max.x >= other.min.x && min.y <= other.max.y && max.y >= other.min.y &&
                min.z <= other.max.z && max.z >= other.min.z;
+    }
+
+    inline glm::vec3 overlapWith(const BoundingBox& other) const {
+        return glm::min(max, other.max) - glm::max(min, other.min);
     }
 
     inline bool isInvalid() const { return *this == invalid(); }

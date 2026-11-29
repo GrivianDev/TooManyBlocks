@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "engine/scene/Axis.h"
+#include "engine/scene/collider/TerrainCollider.h"
 #include "engine/scene/renderables/ChunkMesh.h"
 #include "foundation/threading/Future.h"
 
@@ -15,6 +16,8 @@ constexpr int CHUNK_HEIGHT = CHUNK_SIZE;
 constexpr int CHUNK_SLICE_SIZE = CHUNK_WIDTH * CHUNK_HEIGHT;  // Vertical slice size in a chunk
 constexpr int CHUNK_PLANE_SIZE = CHUNK_WIDTH * CHUNK_DEPTH;   // Horizontal plane size in a chunk
 constexpr int BLOCKS_PER_CHUNK = CHUNK_WIDTH * CHUNK_DEPTH * CHUNK_HEIGHT;
+
+constexpr uint8_t TERRAIN_COLLISION_CHANNEL = 1;
 
 struct coord_hash {
     size_t operator()(const glm::ivec3& v) const {
@@ -31,21 +34,20 @@ struct Block {
     bool isSolid;
 };
 
-class Chunk {
+class Chunk : public TerrainCollider {
     friend class World;
 
 private:
     bool m_changed;          // If any block has been changed since the last rebuild started
     bool m_isMarkedForSave;  // If there are changes that need to be written back chunk file
     Future<std::unique_ptr<Block[]>> m_blocks;
-    ChunkMesh* m_mesh;
     Future<StaticMesh::Asset> m_pendingRebuildMesh;
 
 public:
     static glm::ivec3 worldToChunkOrigin(const glm::vec3& worldPos);
     static glm::ivec3 worldToChunkLocal(const glm::ivec3& chunkOrigin, const glm::ivec3& worldBlockPos);
 
-    Chunk() : m_changed(false), m_isMarkedForSave(false), m_mesh(nullptr) {}
+    Chunk();
 
     void tryCommitRebuild();
 
@@ -54,7 +56,8 @@ public:
     inline bool isMarkedForSave() const { return m_isMarkedForSave; }
     inline bool isLoaded() const { return m_blocks.isReady(); }
     inline const Block* blocks() const { return m_blocks.isReady() ? m_blocks.value().get() : nullptr; }
-    inline ChunkMesh* getMesh() { return m_mesh; }
+
+    bool isBlockSolid(const glm::ivec3& worldBlockPosition) const override;
 };
 
 constexpr int chunkBlockIndex(int x, int y, int z) { return z * CHUNK_SLICE_SIZE + y * CHUNK_WIDTH + x; }

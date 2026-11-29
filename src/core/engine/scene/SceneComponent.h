@@ -51,7 +51,7 @@ protected:
     bool m_visible;
 
     bool m_isCullable;
-    
+
     int m_spatialIndex;
 
     void markWorldStateDirty() const;
@@ -108,6 +108,18 @@ public:
         }
 
         return result;
+    }
+
+    inline SceneComponent* getParent() const { return parent; }
+
+    template <typename T>
+    T* findParentByType() const {
+        SceneComponent* current = getParent();
+        while (current) {
+            if (T* typedMatch = dynamic_cast<T*>(current)) return typedMatch;
+            current = current->getParent();
+        }
+        return nullptr;
     }
 
     inline AttachRule getAttachRule() const { return m_attachRule; }

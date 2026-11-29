@@ -14,17 +14,40 @@ glm::ivec3 Chunk::worldToChunkLocal(const glm::ivec3& chunkOrigin, const glm::iv
     return worldBlockPos - chunkOrigin;
 }
 
+Chunk::Chunk() : m_changed(false), m_isMarkedForSave(false) {
+    setLocalBounds({glm::vec3(0.0f), glm::vec3(CHUNK_WIDTH, CHUNK_HEIGHT, CHUNK_DEPTH)});
+    setCollisionChannel(TERRAIN_COLLISION_CHANNEL);
+    getCollisionResponses().set(TERRAIN_COLLISION_CHANNEL, CollisionResponse::Ignore);
+}
+
 void Chunk::tryCommitRebuild() {
     if (m_pendingRebuildMesh.isReady()) {
-        lgr::lout.debug("Commiting rebuild");
-        m_mesh->getAssetHandle() = std::move(m_pendingRebuildMesh);
+        if (ChunkMesh* mesh = findChildByType<ChunkMesh>()) {
+            lgr::lout.debug("Commiting rebuild");
+            mesh->getAssetHandle() = std::move(m_pendingRebuildMesh);
+        } else {
+            lgr::lout.warn("Mesh rebuild could not be committed. Chunk has no mesh attached.");
+        }
 
         m_pendingRebuildMesh.reset();
     }
 }
 
+bool Chunk::isBlockSolid(const glm::ivec3& worldBlockPosition) const {
+    if (const Block* blockData = blocks()) {
+        glm::ivec3 chunkOrigin = Chunk::worldToChunkOrigin(worldBlockPosition);
+        glm::ivec3 thisChunkOrigin = glm::ivec3(glm::round(getGlobalTransform().getPosition()));
+
+        if (chunkOrigin != thisChunkOrigin) return false;
+
+        glm::ivec3 localPosition = Chunk::worldToChunkLocal(chunkOrigin, worldBlockPosition);
+        const Block& block = blockData[chunkBlockIndex(localPosition.x, localPosition.y, localPosition.z)];
+        return block.isSolid;
+    }
+    return false;
+}
+
 bool isBlockFaceVisible(const Block* blocks, int x, int y, int z, AxisDirection faceDirection) {
-    // Check chunk/world bounds
     if (blocks == nullptr) {
         throw std::runtime_error("Block array was null while testing for block visibility");
     }

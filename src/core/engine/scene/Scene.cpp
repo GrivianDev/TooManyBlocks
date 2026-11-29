@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "Logger.h"
+
 constexpr float SPATIAL_FAT_AABB_MARGIN = 0.5f;
 
 void Scene::onNameChanged(SceneComponent* component, const std::string& oldName, const std::string& newName) {
@@ -36,7 +38,7 @@ void Scene::onTagRemoved(SceneComponent* component, const std::string& tag) {
 
 void Scene::onSpatialDirty(SceneComponent* component) { m_spatialDirty.push_back(component); }
 
-Scene::Scene() : m_spatialAabbTree(SPATIAL_FAT_AABB_MARGIN) {}
+Scene::Scene() : m_spatialAabbTree(SPATIAL_FAT_AABB_MARGIN), m_physics(this) {}
 
 Scene::~Scene() {
     while (!m_allSceneObjects.empty()) {
@@ -46,8 +48,7 @@ Scene::~Scene() {
 }
 
 void Scene::destroy(SceneComponent* component) {
-    if (!component) return;
-    if (component->scene != this) return;
+    if (!component || component->scene != this) return;
     component->scene = nullptr;
 
     const std::vector<SceneComponent*> children = component->children;  // copy
@@ -81,9 +82,7 @@ void Scene::destroy(SceneComponent* component) {
 
     // Remove from type index
     {
-        std::type_index type = typeid(*component);
-
-        auto it = m_typeIndex.find(type);
+        auto it = m_typeIndex.find(typeid(*component));
         if (it != m_typeIndex.end()) {
             it->second.erase(component);
 
@@ -93,41 +92,7 @@ void Scene::destroy(SceneComponent* component) {
         }
     }
 
-    // Unregister lights
-    {
-        Light* light = dynamic_cast<Light*>(component);
-        if (light) {
-            auto it = std::find(m_lights.begin(), m_lights.end(), light);
-            if (it != m_lights.end()) {
-                *it = m_lights.back();
-                m_lights.pop_back();
-            }
-        };
-    }
-
-    // Unregister updatable
-    {
-        Updatable* updatable = dynamic_cast<Updatable*>(component);
-        if (updatable) {
-            auto it = std::find(m_updatables.begin(), m_updatables.end(), updatable);
-            if (it != m_updatables.end()) {
-                *it = m_updatables.back();
-                m_updatables.pop_back();
-            }
-        }
-    }
-
-    // Unregister renderable
-    {
-        Renderable* renderable = dynamic_cast<Renderable*>(component);
-        if (renderable) {
-            auto it = std::find(m_renderables.begin(), m_renderables.end(), renderable);
-            if (it != m_renderables.end()) {
-                *it = m_renderables.back();
-                m_renderables.pop_back();
-            }
-        }
-    }
+    m_capabilityRegistry.unregisterObject(component);
 
     // Remove from aabb tree
     if (component->getSpatialIndex() >= 0) {
@@ -171,10 +136,15 @@ void Scene::query(const BoundingBox& bounds, std::function<void(Renderable*)> ca
     });
 }
 
-void Scene::update(float deltaTime) {
-    for (Updatable* u : m_updatables) {
-        u->update(deltaTime);
-    }
+void Scene::query(const BoundingBox& bounds, std::function<void(Collider*)> callback) const {
+    m_spatialAabbTree.query(bounds, [&callback](SceneComponent* object) {
+        if (Collider* r = dynamic_cast<Collider*>(object)) {
+            callback(r);
+        }
+    });
+}
+
+void Scene::updateSpatialDirtyComponents() {
     for (SceneComponent* c : m_spatialDirty) {
         const BoundingBox& bounds = c->getGlobalBounds();
         if (bounds.isInvalid()) {
@@ -193,4 +163,13 @@ void Scene::update(float deltaTime) {
         }
     }
     m_spatialDirty.clear();
+}
+
+void Scene::update(float deltaTime) {
+    for (Updatable* u : getAll<Updatable>()) {
+        u->update(deltaTime);
+    }
+    updateSpatialDirtyComponents();
+    m_physics.update(deltaTime);
+    updateSpatialDirtyComponents();
 }

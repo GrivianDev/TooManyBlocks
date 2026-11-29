@@ -324,6 +324,13 @@ public:
     AABBTree(float fatMargin = 1.0f)
         : m_root(INVALID_TREE_NODE), m_freeListRoot(INVALID_TREE_NODE), m_freeNodeCount(0), m_fatMargin(fatMargin) {}
 
+    void clear() {
+        m_root = INVALID_TREE_NODE;
+        m_freeListRoot = INVALID_TREE_NODE;
+        m_freeNodeCount = 0;
+        m_nodes.clear();
+    }
+
     int insert(T object, const BoundingBox& bounds) {
         int leafId = allocateNode();
 

@@ -1,0 +1,35 @@
+#ifndef TOOMANYBLOCKS_PHYSICSSYSTEM_H
+#define TOOMANYBLOCKS_PHYSICSSYSTEM_H
+
+#include <vector>
+
+#include "engine/Updatable.h"
+#include "engine/scene/collider/Collider.h"
+#include "engine/scene/entities/Entity.h"
+#include "engine/scene/physics/PhysicsBody.h"
+#include "engine/scene/physics/collision/CollisionDetector.h"
+#include "engine/scene/physics/system/solvers/ContactSolver.h"
+#include "engine/scene/physics/system/solvers/TOISolver.h"
+
+class Scene;
+
+class PhysicsSystem : public Updatable {
+private:
+    Scene* m_owningScene;
+    CollisionDetector m_detector;
+    ContactSolver m_contactSolver;
+    TOISolver m_toiSolver;
+
+    glm::vec3 deriveAccelerationFor(const Entity* entity);
+
+    void prepareBodies(const std::vector<PhysicsBody*>& bodies, float deltaTime);
+
+public:
+    PhysicsSystem(Scene* owningScene);
+    
+    ~PhysicsSystem() = default;
+
+    void update(float deltaTime) override;
+};
+
+#endif

@@ -11,7 +11,6 @@
 #include "engine/animation/BlendSpacePlayer1D.h"
 #include "engine/animation/BoneMask.h"
 #include "engine/assets/AssetManager.h"
-#include "engine/assets/AssetPaths.h"
 #include "engine/assets/EngineAssets.h"
 #include "engine/geometry/BoundingVolume.h"
 #include "engine/rendering/Renderer.h"
@@ -20,6 +19,7 @@
 #include "engine/rendering/opengl/Texture.h"
 #include "engine/rendering/opengl/TransformFeedbackShader.h"
 #include "engine/rendering/particles/ParticleSystem.h"
+#include "engine/scene/collider/BoxCollider.h"
 #include "engine/scene/entities/controllers/PlayerController.h"
 #include "engine/scene/lights//PointLight.h"
 #include "engine/scene/lights//Spotlight.h"
@@ -43,13 +43,30 @@ void GameInstance::initializeWorld(World* newWorld) {
         gameState.deltaTime = 0.0f;
         gameState.elapsedGameTime = 0.0f;
 
-        m_playerController = new PlayerController;
-        m_player = new Player;
         m_world = newWorld;
         m_world->setChunkLoadingDistance(gameSettings.graphics.renderDistance);
-        m_playerController->possess(m_player);
 
         Scene& scene = m_world->scene();
+
+        m_player = scene.create<Player>();
+        m_playerController = new PlayerController;
+        m_playerController->possess(m_player);
+
+        Collider* playerCollider = scene.create<Collider>();
+        playerCollider->setLocalBounds({glm::vec3(-0.4f, 0.0f, -0.4f), glm::vec3(0.4f, 0.8f, 0.4f)});
+        playerCollider->setCollisionEnabled(true);
+        m_player->attachChild(playerCollider);
+
+        std::shared_ptr<Material> colliderVisualizerMaterial = std::make_shared<Material>();
+        colliderVisualizerMaterial->lit = false;
+        colliderVisualizerMaterial->castShadows = false;
+        colliderVisualizerMaterial->baseColor = glm::vec4(1.0f);
+
+        Wireframe* playerColliderVisualizer = scene.create<Wireframe>(
+            Wireframe::fromBoundigBox(playerCollider->getLocalBounds())
+        );
+        playerColliderVisualizer->assignMaterial(colliderVisualizerMaterial);
+        playerCollider->attachChild(playerColliderVisualizer);
 
         AudioEngine* audio = Application::getContext()->audioEngine;
         m_worldMusic = audio->playStreamed("res/audio/music/Deep Relaxation.mp3");
@@ -114,6 +131,19 @@ void GameInstance::initializeWorld(World* newWorld) {
         );
 
         StaticMesh* mesh1 = scene.create<StaticMesh>(testUnitBlockAsset, testBlockMaterial1);
+        Collider* testBlockCollider = scene.create<BoxCollider>(glm::vec3(0.0f));
+
+        Transform cTr = testBlockCollider->getLocalTransform();
+        cTr.setScale(2.0f);
+        testBlockCollider->setLocalTransform(cTr);
+        
+        Wireframe* testBlockColliderVisualizer = scene.create<Wireframe>(
+            Wireframe::fromBoundigBox(testBlockCollider->getLocalBounds())
+        );
+        testBlockColliderVisualizer->assignMaterial(colliderVisualizerMaterial);
+
+        testBlockCollider->attachChild(testBlockColliderVisualizer);
+        mesh1->attachChild(testBlockCollider);
         mesh1->setName("MyTestRootBlock1");
 
         StaticMesh* mesh2 = scene.create<StaticMesh>(testUnitBlockAsset, testBlockMaterial2);
@@ -124,8 +154,7 @@ void GameInstance::initializeWorld(World* newWorld) {
 
         {
             Transform transform = mesh1->getLocalTransform();
-            transform.setPosition(glm::vec3(-1.0f, 9.0f, 0.0f));
-            transform.setScale(1.0f);
+            transform.setPosition(glm::vec3(-1.0f, 7.0f, 0.0f));
             mesh1->setLocalTransform(transform);
         }
 
@@ -228,10 +257,7 @@ void GameInstance::deinitWorld() {
         delete m_playerController;
         m_playerController = nullptr;
     }
-    if (m_player) {
-        delete m_player;
-        m_player = nullptr;
-    }
+    m_player = nullptr;
     if (m_world) {
         try {
             Application::getContext()->audioEngine->stop(m_worldMusic);
@@ -247,10 +273,10 @@ void GameInstance::deinitWorld() {
 void GameInstance::pushWorldRenderData() {
     ApplicationContext* context = Application::getContext();
     context->renderer->setViewport(m_player->getCamera().get());
-    for (Light* light : m_world->scene().getLights()) {
+    for (Light* light : m_world->scene().getAll<Light>()) {
         context->renderer->submitLight(light);
     }
-    for (Renderable* sceneObject : m_world->scene().getRenderables()) {
+    for (Renderable* sceneObject : m_world->scene().getAll<Renderable>()) {
         if (!sceneObject->isCullable()) {
             context->renderer->submitRenderable(sceneObject);
         }
@@ -268,8 +294,6 @@ void GameInstance::update(float deltaTime) {
     gameState.deltaTime = deltaTime;
     gameState.elapsedGameTime += deltaTime;
 
-    m_player->update(deltaTime);
-
     if (SceneComponent* mesh1 = m_world->scene().findByName("MyTestRootBlock1")) {
         Transform transform = mesh1->getLocalTransform();
         transform.rotate(10.0f * deltaTime, WorldUp);
@@ -282,7 +306,7 @@ void GameInstance::update(float deltaTime) {
         mesh3->setLocalTransform(transform);
     }
 
-    m_world->updateChunks(m_player->getTransform().getPosition());
+    m_world->updateChunks(m_player->getGlobalTransform().getPosition());
     m_world->update(deltaTime);
 
     SkeletalMesh* skeletalMesh = static_cast<SkeletalMesh*>(m_world->scene().findByName("MySkeletalMesh1"));

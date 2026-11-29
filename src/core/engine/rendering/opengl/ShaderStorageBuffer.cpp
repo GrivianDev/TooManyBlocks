@@ -110,8 +110,8 @@ ShaderStorageBuffer& ShaderStorageBuffer::operator=(ShaderStorageBuffer&& other)
                 lgr::lout.error("Error during ShaderStorageBuffer cleanup");
             }
         }
+        RenderApiObject::operator=(std::move(other));
 
-        m_rendererId = other.m_rendererId;
         m_size = other.m_size;
     }
     return *this;

@@ -1,20 +1,21 @@
 #ifndef TOOMANYBLOCKS_ENTITY_H
 #define TOOMANYBLOCKS_ENTITY_H
 
+#include <memory>
+
 #include "engine/Updatable.h"
-#include "engine/scene/SceneComponent.h"
 #include "engine/scene/Transform.h"
 #include "engine/scene/entities/controllers/Controller.h"
-#include "engine/scene/entities/movement/MovementComponent.h"
+#include "engine/scene/entities/movement/MovementModule.h"
+#include "engine/scene/physics/PhysicsBody.h"
 
-class MovementComponent;
+class MovementModule;
 
-class Entity : public Updatable {
+class Entity : public PhysicsBody, public Updatable {
     friend class Controller;
 
 protected:
-    SceneComponent m_sceneRoot;
-    MovementComponent* m_movement;
+    std::unique_ptr<MovementModule> m_movementModule;
     Controller* m_controller;
 
 public:
@@ -23,13 +24,17 @@ public:
 
     void update(float deltaTime) override;
 
-    inline const Transform& getTransform() const { return m_sceneRoot.getLocalTransform(); }
+    inline void enableMovement() {
+        if (!m_movementModule) m_movementModule = std::make_unique<MovementModule>();
+    }
 
-    inline void setTransform(const Transform& transform) { m_sceneRoot.setLocalTransform(transform); }
+    inline void disableMovement() { m_movementModule.reset(); }
 
-    glm::vec3 getVelocity() const;
+    inline bool hasMovementModule() const { return m_movementModule != nullptr; }
 
-    inline MovementComponent* getMovementComponent() const { return m_movement; }
+    inline const MovementModule* getMovementModule() const { return m_movementModule.get(); }
+
+    inline MovementModule* getMovementModule() { return m_movementModule.get(); }
 
     inline Controller* getController() const { return m_controller; }
 

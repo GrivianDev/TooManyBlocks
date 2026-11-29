@@ -33,8 +33,8 @@ void UI::StatScreen::render() {
         const Transform& cameraTransform = context->instance->m_player->getCamera()->getLocalTransform();
         glm::vec3 camRotation = cameraTransform.getRotationEuler();
         glm::vec3 camForward = cameraTransform.getForward();
-        glm::vec3 playerPos = context->instance->m_player->getTransform().getPosition();
-        glm::vec3 velocity = context->instance->m_player->getVelocity();
+        const glm::vec3& playerPos = context->instance->m_player->getGlobalTransform().getPosition();
+        const glm::vec3& velocity = context->instance->m_player->getVelocity();
 
         ImGui::SeparatorText("Application");
         ImGui::Text("%.1f ms (%.1f FPS)", 1000.0f / io.Framerate, io.Framerate);

@@ -3,8 +3,9 @@
 #include <imgui.h>
 
 #include "Application.h"
-#include "engine/scene/entities/controllers/PlayerController.h"
+#include "engine/scene/collider/Collider.h"
 #include "engine/scene/entities/Entity.h"
+#include "engine/scene/entities/controllers/PlayerController.h"
 #include "game/GameInstance.h"
 
 void UI::GameOverlay::render() {
@@ -35,13 +36,22 @@ void UI::GameOverlay::render() {
 
         if (ImGui::BeginCombo("##Dropdown", "Movement Mode", ImGuiComboFlags_NoArrowButton)) {
             if (ImGui::Selectable("Walk")) {
-                context->instance->m_player->getMovementComponent()->setMovementMode(MovementMode::Walk);
+                context->instance->m_player->getMovementModule()->setMovementMode(MovementMode::Walk);
+                for (Collider* collider : context->instance->m_player->findChildrenByType<Collider>()) {
+                    collider->setCollisionEnabled(true);
+                }
             }
             if (ImGui::Selectable("Fly")) {
-                context->instance->m_player->getMovementComponent()->setMovementMode(MovementMode::Fly);
+                context->instance->m_player->getMovementModule()->setMovementMode(MovementMode::Fly);
+                for (Collider* collider : context->instance->m_player->findChildrenByType<Collider>()) {
+                    collider->setCollisionEnabled(true);
+                }
             }
             if (ImGui::Selectable("Spectator")) {
-                context->instance->m_player->getMovementComponent()->setMovementMode(MovementMode::Spectator);
+                context->instance->m_player->getMovementModule()->setMovementMode(MovementMode::Spectator);
+                for (Collider* collider : context->instance->m_player->findChildrenByType<Collider>()) {
+                    collider->setCollisionEnabled(false);
+                }
             }
             ImGui::EndCombo();
         }

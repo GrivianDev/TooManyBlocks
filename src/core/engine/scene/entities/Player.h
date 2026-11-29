@@ -32,8 +32,6 @@ public:
     inline void setIsFocusingBlock(bool isBlockFocused) { m_isFocusingBlock = isBlockFocused; }
 
     inline bool isFocusingBlock() const { return m_isFocusingBlock; }
-
-    void update(float deltaTime) override;
 };
 
 #endif
