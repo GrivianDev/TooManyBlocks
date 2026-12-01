@@ -10,8 +10,7 @@ if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/glew/src/glew.c" OR NOT EXISTS "${CMA
     message(FATAL_ERROR 
         "GLEW generated files are missing!\n"
         "Run the following commands in the 'glew/auto' directory to generate them:\n"
-        "cd ${CMAKE_CURRENT_SOURCE_DIR}/glew/auto\n"
-        "make"
+        "make -C ${CMAKE_CURRENT_SOURCE_DIR}/glew/auto"
     )
 else()
     # Configuration: Disable shared libraries and utility builds

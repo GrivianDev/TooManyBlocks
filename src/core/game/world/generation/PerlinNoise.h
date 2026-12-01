@@ -1,6 +1,7 @@
 #ifndef TOOMANYBLOCKS_PERLINOISE_H
 #define TOOMANYBLOCKS_PERLINOISE_H
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 

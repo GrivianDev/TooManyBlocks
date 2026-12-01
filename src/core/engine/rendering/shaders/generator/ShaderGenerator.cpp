@@ -1,5 +1,6 @@
 #include "ShaderGenerator.h"
 
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <iomanip>

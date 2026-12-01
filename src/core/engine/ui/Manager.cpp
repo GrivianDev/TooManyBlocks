@@ -5,6 +5,8 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
+#include <algorithm>
+
 #include "engine/assets/AssetPaths.h"
 
 UI::Manager::Manager() : m_currentWidget(nullptr), m_nextWidget(nullptr) {}
