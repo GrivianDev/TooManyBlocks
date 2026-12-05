@@ -5,7 +5,6 @@
 #include <memory>
 
 #include "engine/rendering/camera/Camera.h"
-#include "engine/scene/SceneComponent.h"
 #include "engine/scene/entities/Entity.h"
 
 class Player : public Entity {

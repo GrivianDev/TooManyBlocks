@@ -67,10 +67,10 @@ void UI::GameOverlay::render() {
 
         if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
             context->instance->gameState.gamePaused = true;
-            context->inputManager->keyAdapter()->detach(
+            context->inputManager->keyAdapter()->removeObserver(
                 static_cast<PlayerController*>(context->instance->m_player->getController())
             );
-            context->inputManager->mouseAdapter()->detach(
+            context->inputManager->mouseAdapter()->removeObserver(
                 static_cast<PlayerController*>(context->instance->m_player->getController())
             );
             context->windowManager->setCursorMode(CursorMode::Normal);

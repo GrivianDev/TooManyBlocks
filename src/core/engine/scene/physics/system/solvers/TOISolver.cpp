@@ -6,6 +6,10 @@
 
 static constexpr float GROUND_NORMAL_THRESHOLD = 0.7f;
 
+static bool isMovable(const PhysicsBody* body) {
+    return body != nullptr && body->isPhysicsEnabled() && body->getPhysicsBodyType() != PhysicsBodyType::Static;
+}
+
 void TOISolver::buildLookupTree(const std::vector<Collider*>& colliders, float remainingTime) {
     m_colliderToTreeNode.clear();
     m_sweptColliderAabbTree.clear();
@@ -87,9 +91,6 @@ TOIResult TOISolver::findEarliestCollision(const std::vector<Collider*>& collide
     earliest.hit = false;
     earliest.time = remainingTime;
 
-    std::vector<Collider*> candidates;
-    candidates.reserve(1024);
-
     for (Collider* colliderA : colliders) {
         if (colliderA == nullptr || !colliderA->isCollisionEnabled()) continue;
 
@@ -105,12 +106,13 @@ TOIResult TOISolver::findEarliestCollision(const std::vector<Collider*>& collide
             if (colliderB == nullptr || colliderB == colliderA || !colliderB->isCollisionEnabled()) return;
             if (std::less<Collider*>()(colliderB, colliderA)) return;
 
+            // Overlap pairs are handled by sweepOverlaps and must not affect the impact timeline
             if (Collider::getCombinedCollisionResponse(*colliderA, *colliderB) != CollisionResponse::Block) return;
 
-            candidates.push_back(colliderB);
+            m_broadphaseCandidatesBuffer.push_back(colliderB);
         });
 
-        for (Collider* colliderB : candidates) {
+        for (Collider* colliderB : m_broadphaseCandidatesBuffer) {
             auto itA = m_colliderToTreeNode.find(colliderA);
             auto itB = m_colliderToTreeNode.find(colliderB);
 
@@ -123,12 +125,7 @@ TOIResult TOISolver::findEarliestCollision(const std::vector<Collider*>& collide
             if (bodyA != nullptr && bodyA == bodyB) continue;
 
             // Ignore static-static pairs
-            if ((bodyA == nullptr || bodyA->getPhysicsBodyType() == PhysicsBodyType::Static ||
-                 !bodyA->isPhysicsEnabled()) &&
-                (bodyB == nullptr || bodyB->getPhysicsBodyType() == PhysicsBodyType::Static ||
-                 !bodyB->isPhysicsEnabled())) {
-                continue;
-            }
+            if (!isMovable(bodyA) && !isMovable(bodyB)) continue;
 
             glm::vec3 velocityA = getVelocityOf(colliderA);
             glm::vec3 velocityB = getVelocityOf(colliderB);
@@ -170,14 +167,82 @@ TOIResult TOISolver::findEarliestCollision(const std::vector<Collider*>& collide
                 }
             }
         }
-        candidates.clear();
+        m_broadphaseCandidatesBuffer.clear();
     }
 
     return earliest;
 }
 
+void TOISolver::sweepOverlaps(const std::vector<Collider*>& colliders, float stepTime) {
+    if (stepTime <= 0.0f) return;
+
+    for (Collider* colliderA : colliders) {
+        if (colliderA == nullptr || !colliderA->isCollisionEnabled()) continue;
+
+        auto itA = m_colliderToTreeNode.find(colliderA);
+
+        if (itA == m_colliderToTreeNode.end()) continue;
+
+        const BoundingBox& boundsA = colliderA->getGlobalBounds();
+
+        if (boundsA.isInvalid()) continue;
+
+        glm::vec3 velocityA = getVelocityOf(colliderA);
+
+        BoundingBox sweptBoundsA = BoundingBox::combined(boundsA, boundsA.movedBy(velocityA * stepTime));
+
+        m_sweptColliderAabbTree.query(sweptBoundsA, [&](Collider* colliderB) {
+            if (colliderB == nullptr || colliderB == colliderA || !colliderB->isCollisionEnabled()) return;
+            if (std::less<Collider*>()(colliderB, colliderA)) return;
+            if (Collider::getCombinedCollisionResponse(*colliderA, *colliderB) != CollisionResponse::Overlap) return;
+
+            // Already touched during an earlier step of this solve
+            if (m_sweptOverlapsFromPreviousSolve.find({colliderA, colliderB}) != m_sweptOverlapsFromPreviousSolve.end()) return;
+
+            m_broadphaseCandidatesBuffer.push_back(colliderB);
+        });
+
+        for (Collider* colliderB : m_broadphaseCandidatesBuffer) {
+            auto itB = m_colliderToTreeNode.find(colliderB);
+
+            if (itB == m_colliderToTreeNode.end()) continue;
+
+            PhysicsBody* bodyA = itA->second.owner;
+            PhysicsBody* bodyB = itB->second.owner;
+
+            // Ignore colliders belonging to the same body
+            if (bodyA != nullptr && bodyA == bodyB) continue;
+
+            // Ignore static-static pairs
+            if (!isMovable(bodyA) && !isMovable(bodyB)) continue;
+
+            glm::vec3 velocityB = getVelocityOf(colliderB);
+
+            // An initial overlap is reported as a hit at time 0, so this covers
+            // starting inside, entering and passing through within the step
+            SweepResult result = m_collisionDetector->sweep(colliderA, velocityA, colliderB, velocityB, stepTime);
+
+            if (!result.hit || result.timeOfImpact > stepTime) continue;
+
+            m_sweptOverlapsFromPreviousSolve.insert({colliderA, colliderB});
+        }
+        m_broadphaseCandidatesBuffer.clear();
+    }
+}
+
+void TOISolver::advanceAndSweepOverlaps(
+    const std::vector<PhysicsBody*>& bodies,
+    const std::vector<Collider*>& colliders,
+    float stepTime
+) {
+    sweepOverlaps(colliders, stepTime);
+    advanceBodies(bodies, stepTime);
+}
+
 TOISolver::TOISolver(CollisionDetector* detector)
-    : m_collisionDetector(detector), m_maxSolveIterations(1), m_minImpactTimeThreshold(0.0f) {}
+    : m_collisionDetector(detector), m_maxSolveIterations(1), m_minImpactTimeThreshold(0.0f) {
+    m_broadphaseCandidatesBuffer.reserve(1024);
+}
 
 void TOISolver::solve(
     const std::vector<PhysicsBody*>& physicsBodies,
@@ -185,6 +250,8 @@ void TOISolver::solve(
     Scene* scene,
     float deltaTime
 ) {
+    m_sweptOverlapsFromPreviousSolve.clear();
+
     if (deltaTime <= 0.0f) return;
 
     float remainingTime = deltaTime;
@@ -196,7 +263,7 @@ void TOISolver::solve(
         TOIResult result = findEarliestCollision(allColliders, remainingTime);
 
         if (!result.hit) {
-            advanceBodies(physicsBodies, remainingTime);
+            advanceAndSweepOverlaps(physicsBodies, allColliders, remainingTime);
             remainingTime = 0.0f;
             break;
         }
@@ -204,7 +271,7 @@ void TOISolver::solve(
         float impactTime = std::clamp(result.time, 0.0f, remainingTime);
 
         if (impactTime > 0.0f) {
-            advanceBodies(physicsBodies, impactTime);
+            advanceAndSweepOverlaps(physicsBodies, allColliders, impactTime);
             scene->updateSpatialDirtyComponents();
         }
 
@@ -221,7 +288,7 @@ void TOISolver::solve(
         if (impactTime <= m_minImpactTimeThreshold && remainingTime > 0.0f) {
             float progressTime = std::min(remainingTime, m_minImpactTimeThreshold);
 
-            advanceBodies(physicsBodies, progressTime);
+            advanceAndSweepOverlaps(physicsBodies, allColliders, progressTime);
             scene->updateSpatialDirtyComponents();
 
             remainingTime -= progressTime;
@@ -230,7 +297,7 @@ void TOISolver::solve(
     }
 
     if (remainingTime > 0.0f) {
-        advanceBodies(physicsBodies, remainingTime);
+        advanceAndSweepOverlaps(physicsBodies, allColliders, remainingTime);
     }
 
     updateGroundedStates(physicsBodies, impactCollisions);

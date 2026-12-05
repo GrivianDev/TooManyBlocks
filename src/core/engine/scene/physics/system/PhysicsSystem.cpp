@@ -56,7 +56,10 @@ void PhysicsSystem::prepareBodies(const std::vector<PhysicsBody*>& bodies, float
 }
 
 PhysicsSystem::PhysicsSystem(Scene* owningScene)
-    : m_owningScene(owningScene), m_contactSolver(&m_detector), m_toiSolver(&m_detector) {
+    : m_owningScene(owningScene),
+      m_contactSolver(&m_detector),
+      m_toiSolver(&m_detector),
+      m_overlapSolver(&m_detector) {
     m_detector.setGeometricTolerance(GEOMETRIC_CONTACT_TOLERANCE);
     m_contactSolver.setMaxSolveIterations(MAX_CONTACT_SOLVE_ITERATIONS);
     m_toiSolver.setMaxSolveIterations(MAX_TOI_SOLVE_ITERATIONS);
@@ -71,4 +74,10 @@ void PhysicsSystem::update(float deltaTime) {
 
     m_contactSolver.solve(colliders, m_owningScene);
     m_toiSolver.solve(physicsBodies, colliders, m_owningScene, deltaTime);
+
+    // The overlap state cant change without time passing
+    if (deltaTime <= 0.0f) return;
+
+    m_owningScene->updateSpatialDirtyComponents();
+    m_overlapSolver.solve(m_toiSolver.getSweptOverlaps());
 }

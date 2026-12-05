@@ -9,6 +9,7 @@
 #include "engine/scene/physics/PhysicsBody.h"
 #include "engine/scene/physics/collision/ActiveCollision.h"
 #include "engine/scene/physics/collision/Collision.h"
+#include "engine/scene/physics/collision/ColliderPair.h"
 #include "engine/scene/physics/collision/CollisionDetector.h"
 #include "engine/scene/spatial/AABBTree.h"
 
@@ -36,6 +37,10 @@ private:
     std::unordered_map<Collider*, ColliderInfo> m_colliderToTreeNode;
     AABBTree<Collider*> m_sweptColliderAabbTree;
 
+    std::vector<Collider*> m_broadphaseCandidatesBuffer;
+
+    ColliderPairSet m_sweptOverlapsFromPreviousSolve;
+
     void buildLookupTree(const std::vector<Collider*>& colliders, float remainingTime);
 
     void updateLookupTree(float remainingTime);
@@ -47,6 +52,14 @@ private:
     void advanceBodies(const std::vector<PhysicsBody*>& bodies, float deltaTime);
 
     TOIResult findEarliestCollision(const std::vector<Collider*>& bodies, float remainingTime);
+
+    void sweepOverlaps(const std::vector<Collider*>& colliders, float stepTime);
+
+    void advanceAndSweepOverlaps(
+        const std::vector<PhysicsBody*>& bodies,
+        const std::vector<Collider*>& colliders,
+        float stepTime
+    );
 
 public:
     TOISolver(CollisionDetector* detector);
@@ -65,6 +78,8 @@ public:
     inline float getMinImpactTimeThreshold() const { return m_minImpactTimeThreshold; }
 
     inline void setMinImpactTimeThreshold(float tolerance) { m_minImpactTimeThreshold = tolerance; }
+
+    inline const ColliderPairSet& getSweptOverlaps() const { return m_sweptOverlapsFromPreviousSolve; }
 };
 
 #endif

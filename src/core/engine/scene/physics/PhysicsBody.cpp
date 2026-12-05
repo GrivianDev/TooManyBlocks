@@ -6,4 +6,5 @@ PhysicsBody::PhysicsBody(PhysicsBodyType type)
       m_accumulatedForces(0.0f),
       m_mass(1.0f),
       m_isGrounded(false),
-      m_gravityEnabled(false) {}
+      m_gravityEnabled(false),
+      m_physicsEnabled(true) {}

@@ -6,15 +6,29 @@
 #include <stdexcept>
 
 #include "engine/scene/SceneComponent.h"
+#include "foundation/Observer.h"
 
 constexpr size_t MAX_COLLISION_CHANNELS = 32;
 constexpr uint8_t DEFAULT_COLLISION_CHANNELS = 0;
+
+class Collider;
 
 enum class ColliderType {
     AABB,
     Sphere,
     OBB,
     Terrain
+};
+
+enum class OverlapEventType {
+    Begin,
+    End
+};
+
+struct OverlapEvent {
+    Collider* self;
+    Collider* other;
+    OverlapEventType type;
 };
 
 enum class CollisionResponse : uint8_t {
@@ -35,13 +49,15 @@ public:
         m_responses[channel] = response;
     }
 
+    inline void setAll(CollisionResponse response) { m_responses.fill(response); }
+
     inline CollisionResponse get(uint8_t channel) const {
         if (channel >= MAX_COLLISION_CHANNELS) throw std::runtime_error("Invalid collision channel");
         return m_responses[channel];
     }
 };
 
-class Collider : public SceneComponent {
+class Collider : public SceneComponent, public Observable<const OverlapEvent&> {
 protected:
     bool m_collisionEnabled;
     uint8_t m_collisionChannel;

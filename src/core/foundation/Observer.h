@@ -19,18 +19,19 @@ private:
 public:
     virtual ~Observable() = default;
 
-    void attach(Observer<Args...>* observer) {
+    void addObserver(Observer<Args...>* observer) {
         if (std::find(m_observers.begin(), m_observers.end(), observer) == m_observers.end()) {
             m_observers.push_back(observer);
         }
     }
 
-    void detach(Observer<Args...>* observer) {
+    void removeObserver(Observer<Args...>* observer) {
         m_observers.erase(std::remove(m_observers.begin(), m_observers.end(), observer), m_observers.end());
     }
 
     void notifyObservers(Args... args) {
-        for (auto observer : m_observers) {
+        std::vector<Observer<Args...>*> observers = m_observers;
+        for (auto observer : observers) {
             observer->notify(args...);
         }
     }

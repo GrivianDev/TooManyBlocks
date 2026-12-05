@@ -9,6 +9,7 @@
 #include "engine/scene/physics/PhysicsBody.h"
 #include "engine/scene/physics/collision/CollisionDetector.h"
 #include "engine/scene/physics/system/solvers/ContactSolver.h"
+#include "engine/scene/physics/system/solvers/OverlapSolver.h"
 #include "engine/scene/physics/system/solvers/TOISolver.h"
 
 class Scene;
@@ -19,6 +20,7 @@ private:
     CollisionDetector m_detector;
     ContactSolver m_contactSolver;
     TOISolver m_toiSolver;
+    OverlapSolver m_overlapSolver;
 
     glm::vec3 deriveAccelerationFor(const Entity* entity);
 
@@ -30,6 +32,8 @@ public:
     ~PhysicsSystem() = default;
 
     void update(float deltaTime) override;
+
+    inline void onColliderDestroyed(Collider* collider) { m_overlapSolver.onColliderDestroyed(collider); }
 };
 
 #endif

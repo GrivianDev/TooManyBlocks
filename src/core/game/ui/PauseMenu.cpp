@@ -32,10 +32,10 @@ namespace UI {
             ImGui::Separator();
             if (ImGui::Button("Resume", ImVec2(-1, 0)) ||
                 (ImGui::IsKeyPressed(ImGuiKey_Escape) && m_escWasReleased)) {  // -1 makes it fill width
-                context->inputManager->keyAdapter()->attach(
+                context->inputManager->keyAdapter()->addObserver(
                     static_cast<PlayerController*>(context->instance->m_playerController)
                 );
-                context->inputManager->mouseAdapter()->attach(
+                context->inputManager->mouseAdapter()->addObserver(
                     static_cast<PlayerController*>(context->instance->m_playerController)
                 );
                 context->windowManager->setCursorMode(CursorMode::HiddenAndCaptured);

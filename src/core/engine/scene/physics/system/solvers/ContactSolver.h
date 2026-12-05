@@ -19,6 +19,8 @@ private:
 
     std::vector<ActiveCollision> m_activeCollisions;
 
+    std::vector<Collider*> m_broadphaseCandidatesBuffer;
+
     void solvePositions(const std::vector<Collider*>& allColliders, Scene* scene);
 
     void solveVelocities();

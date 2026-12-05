@@ -11,13 +11,13 @@
 #include "game/GameInstance.h"
 
 PlayerController::PlayerController() : m_cameraPitch(0.0f), m_playerNeedsReadjustment(true) {
-    Application::getContext()->inputManager->keyAdapter()->attach(this);
-    Application::getContext()->inputManager->mouseAdapter()->attach(this);
+    Application::getContext()->inputManager->keyAdapter()->addObserver(this);
+    Application::getContext()->inputManager->mouseAdapter()->addObserver(this);
 }
 
 PlayerController::~PlayerController() {
-    Application::getContext()->inputManager->keyAdapter()->detach(this);
-    Application::getContext()->inputManager->mouseAdapter()->detach(this);
+    Application::getContext()->inputManager->keyAdapter()->removeObserver(this);
+    Application::getContext()->inputManager->mouseAdapter()->removeObserver(this);
 }
 
 void PlayerController::notify(KeyEvent event, KeyEventData data) {
@@ -96,7 +96,7 @@ void PlayerController::update(float deltaTime) {
                 if (keyStates[GLFW_KEY_LEFT_SHIFT] && currMode != MovementMode::Fly) {
                     speed *= 2.5f;
                 }
-                
+
                 // Adjust input direction based on key states
                 glm::vec3 dir(0.0f);
                 if (keyStates[GLFW_KEY_W]) dir += camTransform.getForward();

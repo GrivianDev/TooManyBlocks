@@ -92,6 +92,10 @@ void Scene::destroy(SceneComponent* component) {
         }
     }
 
+    if (Collider* collider = dynamic_cast<Collider*>(component)) {
+        m_physics.onColliderDestroyed(collider);
+    }
+
     m_capabilityRegistry.unregisterObject(component);
 
     // Remove from aabb tree

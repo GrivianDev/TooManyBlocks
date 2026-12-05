@@ -1,18 +1,15 @@
-
 {
     "version": 6,
-
     "configurePresets": [
         {
             "name": "base",
             "hidden": true
         },
-
         {
             "name": "gcc",
             "hidden": true,
             "inherits": "base",
-            "generator": "Unix Makefiles",
+            "generator": "Ninja",
             "cacheVariables": {
                 "CMAKE_C_COMPILER": "gcc",
                 "CMAKE_CXX_COMPILER": "g++"
@@ -22,7 +19,7 @@
             "name": "clang",
             "hidden": true,
             "inherits": "base",
-            "generator": "Unix Makefiles",
+            "generator": "Ninja",
             "cacheVariables": {
                 "CMAKE_C_COMPILER": "clang",
                 "CMAKE_CXX_COMPILER": "clang++"
@@ -35,7 +32,6 @@
             "generator": "Visual Studio 17 2022",
             "architecture": "x64"
         },
-
         {
             "name": "debug",
             "hidden": true,
@@ -50,7 +46,6 @@
                 "CMAKE_BUILD_TYPE": "Release"
             }
         },
-
         {
             "name": "headless",
             "hidden": true,
@@ -59,49 +54,74 @@
                 "GLFW_BUILD_X11": "OFF"
             }
         },
-
         {
             "name": "gcc-debug",
-            "inherits": ["gcc", "debug"],
+            "inherits": [
+                "gcc",
+                "debug"
+            ],
             "binaryDir": "${sourceDir}/build/gcc-debug"
         },
         {
             "name": "gcc-release",
-            "inherits": ["gcc", "release"],
+            "inherits": [
+                "gcc",
+                "release"
+            ],
             "binaryDir": "${sourceDir}/build/gcc-release"
         },
         {
             "name": "gcc-debug-headless",
-            "inherits": ["gcc", "debug", "headless"],
+            "inherits": [
+                "gcc",
+                "debug",
+                "headless"
+            ],
             "binaryDir": "${sourceDir}/build/gcc-debug-headless"
         },
         {
             "name": "gcc-release-headless",
-            "inherits": ["gcc", "release", "headless"],
+            "inherits": [
+                "gcc",
+                "release",
+                "headless"
+            ],
             "binaryDir": "${sourceDir}/build/gcc-release-headless"
         },
-
         {
             "name": "clang-debug",
-            "inherits": ["clang", "debug"],
+            "inherits": [
+                "clang",
+                "debug"
+            ],
             "binaryDir": "${sourceDir}/build/clang-debug"
         },
         {
             "name": "clang-release",
-            "inherits": ["clang", "release"],
+            "inherits": [
+                "clang",
+                "release"
+            ],
             "binaryDir": "${sourceDir}/build/clang-release"
         },
         {
             "name": "clang-debug-headless",
-            "inherits": ["clang", "debug", "headless"],
+            "inherits": [
+                "clang",
+                "debug",
+                "headless"
+            ],
             "binaryDir": "${sourceDir}/build/clang-debug-headless"
         },
         {
             "name": "clang-release-headless",
-            "inherits": ["clang", "release", "headless"],
+            "inherits": [
+                "clang",
+                "release",
+                "headless"
+            ],
             "binaryDir": "${sourceDir}/build/clang-release-headless"
         },
-
         {
             "name": "msvc-debug",
             "inherits": "msvc",
@@ -114,16 +134,21 @@
         },
         {
             "name": "msvc-debug-headless",
-            "inherits": ["msvc", "headless"],
+            "inherits": [
+                "msvc",
+                "headless"
+            ],
             "binaryDir": "${sourceDir}/build/msvc-debug-headless"
         },
         {
             "name": "msvc-release-headless",
-            "inherits": ["msvc", "headless"],
+            "inherits": [
+                "msvc",
+                "headless"
+            ],
             "binaryDir": "${sourceDir}/build/msvc-release-headless"
         }
     ],
-
     "buildPresets": [
         {
             "name": "gcc-debug",
@@ -141,7 +166,6 @@
             "name": "gcc-release-headless",
             "configurePreset": "gcc-release-headless"
         },
-
         {
             "name": "clang-debug",
             "configurePreset": "clang-debug"
@@ -158,7 +182,6 @@
             "name": "clang-release-headless",
             "configurePreset": "clang-release-headless"
         },
-
         {
             "name": "msvc-debug",
             "configurePreset": "msvc-debug",

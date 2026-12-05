@@ -9,5 +9,4 @@ Player::Player() : m_camera(std::make_shared<Camera>(45.0f, 950.0f / 540.0f)), m
     enableMovement();
     m_movementModule->setMovementMode(MovementMode::Walk);
     setGravityEnabled(true);
-    setPhysicsEnabled(true);
 }

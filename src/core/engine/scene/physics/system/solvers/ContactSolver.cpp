@@ -7,9 +7,6 @@ void ContactSolver::solvePositions(const std::vector<Collider*>& allColliders, S
     float geometricTolerance = m_collisionDetector->getGeometricTolerance();
     float positionalCorrectionTarget = geometricTolerance * 0.5f;
 
-    std::vector<Collider*> candidates;
-    candidates.reserve(1024);
-
     for (unsigned int i = 0; i < m_maxSolveIterations; i++) {
         bool correctedSomething = false;
 
@@ -23,10 +20,10 @@ void ContactSolver::solvePositions(const std::vector<Collider*>& allColliders, S
                 if (std::less<Collider*>()(colliderB, colliderA)) return;
                 if (Collider::getCombinedCollisionResponse(*colliderA, *colliderB) != CollisionResponse::Block) return;
 
-                candidates.push_back(colliderB);
+                m_broadphaseCandidatesBuffer.push_back(colliderB);
             });
 
-            for (Collider* colliderB : candidates) {
+            for (Collider* colliderB : m_broadphaseCandidatesBuffer) {
                 PhysicsBody* bodyA = colliderA->findParentByType<PhysicsBody>();
                 PhysicsBody* bodyB = colliderB->findParentByType<PhysicsBody>();
 
@@ -49,7 +46,7 @@ void ContactSolver::solvePositions(const std::vector<Collider*>& allColliders, S
                     correctedSomething = true;
                 }
             }
-            candidates.clear();
+            m_broadphaseCandidatesBuffer.clear();
         }
 
         if (!correctedSomething) break;
@@ -66,7 +63,9 @@ void ContactSolver::solveVelocities() {
     }
 }
 
-ContactSolver::ContactSolver(CollisionDetector* detector) : m_collisionDetector(detector), m_maxSolveIterations(1) {}
+ContactSolver::ContactSolver(CollisionDetector* detector) : m_collisionDetector(detector), m_maxSolveIterations(1) {
+    m_broadphaseCandidatesBuffer.reserve(1024);
+}
 
 void ContactSolver::solve(const std::vector<Collider*>& allColliders, Scene* scene) {
     solvePositions(allColliders, scene);
