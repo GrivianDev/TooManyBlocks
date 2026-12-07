@@ -341,17 +341,20 @@ static void configureParticleShader(const ShaderKey& key, ShaderGenerator& shade
 }
 
 static void configureChunkShader(const ShaderKey& key, ShaderGenerator& shader) {
-    auto compressedPosition = shader.vertexInput(0, GlslType::UInt);
-    auto compressedData = shader.vertexInput(1, GlslType::UInt);
+    auto compressedData1 = shader.vertexInput(0, GlslType::UInt);  // Position, animation frame count + fps
+    auto compressedData2 = shader.vertexInput(1, GlslType::UInt);  // Texture index, uv, normal
 
     auto u_view = shader.uniform(GlslType::Mat4, "u_view");
     auto u_cameraPosition = shader.uniform(GlslType::Vec3, "u_cameraPosition");
     auto u_position = shader.uniform(GlslType::Vec3, "u_position");
 
-    auto localPosInChunk = shader.call(GlslType::Vec3, "decodePosition", {compressedPosition});
-    auto decodedTexIndex = shader.call(GlslType::UInt, "decodeTexIndex", {compressedData});
-    auto decodedUV = shader.call(GlslType::Vec2, "decodeUV", {compressedData});
-    auto decodedNormal = shader.call(GlslType::Vec3, "decodeNormal", {compressedData});
+    auto localPosInChunk = shader.call(GlslType::Vec3, "decodePosition", {compressedData1});
+    auto baseTexIndex = shader.call(GlslType::UInt, "decodeTexIndex", {compressedData2});
+    auto decodedTexIndex = shader.call(
+        GlslType::UInt, "animateTexIndex", {baseTexIndex, compressedData1, shader.uniform(GlslType::Float, "u_time")}
+    );
+    auto decodedUV = shader.call(GlslType::Vec2, "decodeUV", {compressedData2});
+    auto decodedNormal = shader.call(GlslType::Vec3, "decodeNormal", {compressedData2});
 
     auto worldVertexPos = u_position + localPosInChunk;
     auto worldVertexPos4 = shader.call(GlslType::Vec4, "vec4", {worldVertexPos, shader.constant(1.0f)});

@@ -6,11 +6,11 @@
 #include <unordered_map>
 
 #include "engine/scene/Axis.h"
-#include "game/blocks/BlockTypes.h"
 
 struct FaceInfo {
     uint16_t texIndex;
     uint8_t animFrames;
+    uint8_t animFps;
 };
 
 class BlockToTextureMap {

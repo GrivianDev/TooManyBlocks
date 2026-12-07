@@ -4,14 +4,14 @@
 #define Z_POSITION_OFFSET 14u
 
 #define ANIMATION_FRAME_COUNT_BITMASK   0xFFu
-#define ANIMATION_FRAME_COUNT_OFFSET    6
+#define ANIMATION_FRAME_COUNT_OFFSET    6u
 #define ANIMATION_FPS_BITMASK           0x3Fu
-#define ANIMATION_FPS_OFFSET            0
+#define ANIMATION_FPS_OFFSET            0u
 
-#define TEXINDEX_BITMASK 0xFFu
+#define TEXINDEX_BITMASK 0xFFFFu
 #define TEXINDEX_OFFSET 16u
 
-#define X_UV_BITMASK 0x3FFu
+#define X_UV_BITMASK 0x3Fu
 #define Y_UV_BITMASK 0x3Fu
 #define X_UV_OFFSET 10u
 #define Y_UV_OFFSET 4u
@@ -40,6 +40,25 @@ uint decodeTexIndex(uint compressedData) {
     return GET_BITS(compressedData, TEXINDEX_BITMASK, TEXINDEX_OFFSET);
 }
 
+uint decodeAnimationFrameCount(uint compressedData) {
+    return GET_BITS(compressedData, ANIMATION_FRAME_COUNT_BITMASK, ANIMATION_FRAME_COUNT_OFFSET);
+}
+
+uint decodeAnimationFps(uint compressedData) {
+    return GET_BITS(compressedData, ANIMATION_FPS_BITMASK, ANIMATION_FPS_OFFSET);
+}
+
+uint animateTexIndex(uint baseTexIndex, uint compressedAnimation, float time) {
+    uint frameCount = decodeAnimationFrameCount(compressedAnimation);
+    uint fps = decodeAnimationFps(compressedAnimation);
+    if(frameCount < 2u || fps == 0u) {
+        return baseTexIndex;
+    }
+
+    uint frame = uint(max(time, 0.0) * float(fps)) % frameCount;
+    return baseTexIndex + frame;
+}
+
 vec2 decodeUV(uint compressedData) {
     float uvX = float(GET_BITS(compressedData, X_UV_BITMASK, X_UV_OFFSET));
     float uvY = float(GET_BITS(compressedData, Y_UV_BITMASK, Y_UV_OFFSET));
@@ -48,13 +67,20 @@ vec2 decodeUV(uint compressedData) {
 
 vec3 decodeNormal(uint compressedData) {
     uint normalCode = GET_BITS(compressedData, NORMAL_BITMASK, NORMAL_OFFSET);
-    switch (normalCode) {
-        case PositiveX: return vec3(1.0, 0.0, 0.0);
-        case NegativeX: return vec3(-1.0, 0.0, 0.0);
-        case PositiveY: return vec3(0.0, 1.0,0.0);
-        case NegativeY: return vec3(0.0, -1.0, 0.0);
-        case PositiveZ: return vec3(0.0, 0.0, 1.0);
-        case NegativeZ: return vec3(0.0, 0.0, -1.0);
-        default: return vec3(0.0, 1.0, 0.0);
+    switch(normalCode) {
+        case PositiveX:
+            return vec3(1.0, 0.0, 0.0);
+        case NegativeX:
+            return vec3(-1.0, 0.0, 0.0);
+        case PositiveY:
+            return vec3(0.0, 1.0, 0.0);
+        case NegativeY:
+            return vec3(0.0, -1.0, 0.0);
+        case PositiveZ:
+            return vec3(0.0, 0.0, 1.0);
+        case NegativeZ:
+            return vec3(0.0, 0.0, -1.0);
+        default:
+            return vec3(0.0, 1.0, 0.0);
     }
 }

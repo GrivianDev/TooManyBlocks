@@ -2,9 +2,15 @@
 
 #include <stdexcept>
 
+#include "game/blocks/BlockTypes.h"
+
 #define ADD_MAPPING(blockType, mappingdef) map.emplace(blockType, std::array<FaceInfo, 6>{{mappingdef}})
 
 #define ALL_FACES(val)                     {val, 0}, {val, 0}, {val, 0}, {val, 0}, {val, 0}, {val, 0}
+#define ALL_FACES_ANIMATED(val, frames, fps)                                                              \
+    {val, frames, fps}, {val, frames, fps}, {val, frames, fps}, {val, frames, fps}, {val, frames, fps}, { \
+        val, frames, fps                                                                                  \
+    }
 #define AXIS_BASED(x_axis, y_axis, z_axis) {x_axis, 0}, {x_axis, 0}, {y_axis, 0}, {y_axis, 0}, {z_axis, 0}, {z_axis, 0}
 #define INDIVIDUAL_FACES(xp_face, xn_face, yp_face, yn_face, zp_face, zn_face) \
     {xp_face, 0}, {xn_face, 0}, {yp_face, 0}, {yn_face, 0}, {zp_face, 0}, {zn_face, 0}
