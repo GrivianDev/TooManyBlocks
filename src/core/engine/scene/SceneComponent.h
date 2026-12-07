@@ -77,6 +77,11 @@ public:
     void detachAll();
     inline const std::vector<SceneComponent*>& getChildren() const { return children; }
 
+    inline SceneComponent* getParent() const { return parent; }
+    inline Scene* getScene() const { return scene; }
+
+    SceneComponent* findSceneRoot() const;
+
     SceneComponent* findChildByName(const std::string& name) const;
     SceneComponent* findChildByTag(const std::string& tag) const;
 
@@ -109,8 +114,6 @@ public:
 
         return result;
     }
-
-    inline SceneComponent* getParent() const { return parent; }
 
     template <typename T>
     T* findParentByType() const {

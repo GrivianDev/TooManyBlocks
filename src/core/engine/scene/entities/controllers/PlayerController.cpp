@@ -7,7 +7,9 @@
 #include "engine/scene/Axis.h"
 #include "engine/scene/Transform.h"
 #include "engine/scene/entities/Player.h"
+#include "engine/scene/Scene.h"
 #include "engine/scene/physics/collision/Linetrace.h"
+#include "game/world/Chunk.h"
 #include "game/GameInstance.h"
 
 PlayerController::PlayerController() : m_cameraPitch(0.0f), m_playerNeedsReadjustment(true) {
@@ -122,14 +124,17 @@ void PlayerController::update(float deltaTime) {
                 pl->getMovementModule()->setMovementSpeed(speed);
 
                 // Block focus logic
-                HitResult result = linetraceByChannel(
-                    camGlobTransform.getPosition(),
-                    camGlobTransform.getPosition() + (camGlobTransform.getForward() * pl->getReachDistance()),
-                    Channel::BlockTrace
-                );
-                pl->setIsFocusingBlock(result.hitSuccess);
-                if (result.hitSuccess) {
-                    pl->setFocusedBlock(glm::ivec3(result.objectPosition));
+                TraceHit hit{};
+                if (Scene* scene = pl->getScene()) {
+                    hit = scene->physics().lineTraceSingle(
+                        camGlobTransform.getPosition(),
+                        camGlobTransform.getForward() * pl->getReachDistance(),
+                        TraceParams::only(TERRAIN_COLLISION_CHANNEL)
+                    );
+                }
+                pl->setIsFocusingBlock(hit.hit);
+                if (hit.hit) {
+                    pl->setFocusedBlock(hit.block);
                 }
             }
         }

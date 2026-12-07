@@ -148,6 +148,32 @@ void Scene::query(const BoundingBox& bounds, std::function<void(Collider*)> call
     });
 }
 
+void Scene::querySegment(
+    const glm::vec3& start,
+    const glm::vec3& delta,
+    std::function<float(Renderable*, float)> callback
+) const {
+    m_spatialAabbTree.querySegment(start, delta, [&callback](SceneComponent* object, float maxFraction) {
+        if (Renderable* candidate = dynamic_cast<Renderable*>(object)) {
+            return callback(candidate, maxFraction);
+        }
+        return maxFraction;
+    });
+}
+
+void Scene::querySegment(
+    const glm::vec3& start,
+    const glm::vec3& delta,
+    std::function<float(Collider*, float)> callback
+) const {
+    m_spatialAabbTree.querySegment(start, delta, [&callback](SceneComponent* object, float maxFraction) {
+        if (Collider* candidate = dynamic_cast<Collider*>(object)) {
+            return callback(candidate, maxFraction);
+        }
+        return maxFraction;
+    });
+}
+
 void Scene::updateSpatialDirtyComponents() {
     for (SceneComponent* c : m_spatialDirty) {
         const BoundingBox& bounds = c->getGlobalBounds();

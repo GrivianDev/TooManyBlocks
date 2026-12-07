@@ -68,6 +68,9 @@ public:
     // The weakest response (Ignore > Overlap > Block) wins.
     static CollisionResponse getCombinedCollisionResponse(const Collider& a, const Collider& b);
 
+    // Combines two individual responses with the same rule: the weakest response wins.
+    static CollisionResponse combineResponses(CollisionResponse a, CollisionResponse b);
+
     inline Collider() : m_collisionEnabled(true), m_collisionChannel(DEFAULT_COLLISION_CHANNELS) {}
 
     inline void setCollisionEnabled(bool enabled) { m_collisionEnabled = enabled; }

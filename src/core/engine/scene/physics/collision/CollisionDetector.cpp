@@ -1,5 +1,6 @@
 #include "CollisionDetector.h"
 
+#include <cfloat>
 #include <stdexcept>
 
 #include "engine/scene/collider/BoxCollider.h"
@@ -457,4 +458,110 @@ SweepResult CollisionDetector::sweep(
     }
 
     return sweepRegular(a, velocityA, b, velocityB, typeA, typeB, maxTime);
+}
+
+SweepResult CollisionDetector::sweepPointTerrain(
+    const glm::vec3& point,
+    const glm::vec3& pointVelocity,
+    const TerrainCollider* terrain,
+    const glm::vec3& terrainVelocity,
+    float maxTime,
+    glm::ivec3* outBlock
+) const {
+    glm::vec3 relativeVelocity = pointVelocity - terrainVelocity;
+
+    float entryTime = 0.0f;
+    float exitTime = maxTime;
+    BoundingBox terrainBounds = terrain->getGlobalBounds().extendedBy(m_geometricTolerance);
+    if (!terrainBounds.clipSegment(point, relativeVelocity, entryTime, exitTime)) return {};
+
+    // Grid traversal (Amanatides & Woo): cells are visited in the order the point enters them
+    glm::ivec3 cell = glm::ivec3(glm::floor(point + relativeVelocity * entryTime));
+    glm::ivec3 step(0);
+    glm::vec3 nextBoundaryTime(FLT_MAX);
+    glm::vec3 timePerCell(FLT_MAX);
+
+    for (int axis = 0; axis < 3; axis++) {
+        float velocity = relativeVelocity[axis];
+        if (std::abs(velocity) < 1e-12f) continue;
+
+        step[axis] = velocity > 0.0f ? 1 : -1;
+        float nextBoundary = static_cast<float>(velocity > 0.0f ? cell[axis] + 1 : cell[axis]);
+        nextBoundaryTime[axis] = (nextBoundary - point[axis]) / velocity;
+        timePerCell[axis] = 1.0f / std::abs(velocity);
+    }
+
+    glm::vec3 travel = glm::abs(relativeVelocity) * (exitTime - entryTime);
+    int maxCellsCrossed = static_cast<int>(travel.x + travel.y + travel.z) + 4;
+
+    for (int i = 0; i < maxCellsCrossed; i++) {
+        if (terrain->isBlockSolid(cell)) {
+            BoundingBox blockBounds{glm::vec3(cell), glm::vec3(cell) + 1.0f};
+
+            SweepResult blockResult = sweepPointAndBounds(
+                point, pointVelocity, blockBounds, terrainVelocity, maxTime, m_geometricTolerance
+            );
+
+            if (blockResult.hit) {
+                if (outBlock) *outBlock = cell;
+                return blockResult;
+            }
+        }
+
+        int axis = 0;
+        if (nextBoundaryTime[1] < nextBoundaryTime[axis]) axis = 1;
+        if (nextBoundaryTime[2] < nextBoundaryTime[axis]) axis = 2;
+
+        if (nextBoundaryTime[axis] > exitTime) break;
+
+        cell[axis] += step[axis];
+        nextBoundaryTime[axis] += timePerCell[axis];
+    }
+
+    return {};
+}
+
+SweepResult CollisionDetector::sweepPoint(
+    const glm::vec3& point,
+    const glm::vec3& pointVelocity,
+    const Collider* target,
+    const glm::vec3& targetVelocity,
+    float maxTime,
+    glm::ivec3* outBlock
+) const {
+    if (target == nullptr || maxTime < 0.0f) return {};
+
+    switch (target->getColliderType()) {
+        case ColliderType::AABB:
+            return sweepPointAndBounds(
+                point, pointVelocity, target->getGlobalBounds(), targetVelocity, maxTime, m_geometricTolerance
+            );
+
+        case ColliderType::Sphere:
+            return sweepPointAndSphere(
+                point,
+                pointVelocity,
+                static_cast<const SphereCollider*>(target)->getWorldShape(),
+                targetVelocity,
+                maxTime,
+                m_geometricTolerance
+            );
+
+        case ColliderType::OBB:
+            return sweepPointAndOBB(
+                point,
+                pointVelocity,
+                static_cast<const BoxCollider*>(target)->getWorldShape(),
+                targetVelocity,
+                maxTime,
+                m_geometricTolerance
+            );
+
+        case ColliderType::Terrain:
+            return sweepPointTerrain(
+                point, pointVelocity, static_cast<const TerrainCollider*>(target), targetVelocity, maxTime, outBlock
+            );
+    }
+
+    throw std::runtime_error("Unhandled collider type in CollisionDetector::sweepPoint");
 }

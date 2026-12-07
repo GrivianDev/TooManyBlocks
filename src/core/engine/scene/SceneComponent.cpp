@@ -180,6 +180,14 @@ void SceneComponent::detachAll() {
     children.clear();
 }
 
+SceneComponent* SceneComponent::findSceneRoot() const {
+    SceneComponent* sceneOwned = nullptr;
+    for (SceneComponent* current = const_cast<SceneComponent*>(this); current != nullptr; current = current->getParent()) {
+        if (current->scene) sceneOwned = current;
+    }
+    return sceneOwned;
+}
+
 SceneComponent* SceneComponent::findChildByName(const std::string& name) const {
     for (SceneComponent* child : children) {
         if (child->getName() == name) return child;

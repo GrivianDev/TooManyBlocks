@@ -90,7 +90,7 @@ SweepResult sweepPointAndBounds(
     float tEnter = 0.0f;
     float tExit = maxTime;
 
-    bool foundEnteringAxis = false;
+    int enteringAxis = -1;
 
     for (int axis = 0; axis < 3; axis++) {
         float position = point[axis];
@@ -114,7 +114,7 @@ SweepResult sweepPointAndBounds(
 
         if (t1 > tEnter) {
             tEnter = t1;
-            foundEnteringAxis = true;
+            enteringAxis = axis;
         }
 
         tExit = std::min(tExit, t2);
@@ -124,21 +124,109 @@ SweepResult sweepPointAndBounds(
         }
     }
 
-    if (!foundEnteringAxis || tExit < 0.0f || tEnter > maxTime) {
+    if (enteringAxis < 0 || tExit < 0.0f || tEnter > maxTime) {
         return {};
     }
 
     float time = std::max(0.0f, std::min(tEnter, maxTime));
 
-    // Calculate the point in the bounds' relative frame.
+    // The contact is built from the entering axis
+    bool movingPositive = relativeVelocity[enteringAxis] > 0.0f;
+
+    CollisionPoint contact{};
+    contact.normal[enteringAxis] = movingPositive ? -1.0f : 1.0f;
+
     glm::vec3 relativePoint = point + relativeVelocity * time;
+    contact.position = glm::clamp(relativePoint, bounds.min, bounds.max);
+    contact.position[enteringAxis] = movingPositive ? bounds.min[enteringAxis] : bounds.max[enteringAxis];
+    contact.position += boundsVelocity * time;
 
-    CollisionResult collision = collidePointAndBounds(relativePoint, bounds, geometricTolerance);
-    if (!collision.hit) return {};
+    return {true, time, {contact}};
+}
 
-    moveContacts(collision.collisionPoints, boundsVelocity * time);
+SweepResult sweepPointAndSphere(
+    const glm::vec3& point,
+    const glm::vec3& pointVelocity,
+    const BoundingSphere& sphere,
+    const glm::vec3& sphereVelocity,
+    float maxTime,
+    float geometricTolerance
+) {
+    if (sphere.isInvalid() || maxTime < 0.0f) return {};
 
-    return {true, time, std::move(collision.collisionPoints)};
+    float radius = sphere.radius + geometricTolerance;
+
+    glm::vec3 relativePosition = point - sphere.center;
+    glm::vec3 relativeVelocity = pointVelocity - sphereVelocity;
+
+    float c = glm::dot(relativePosition, relativePosition) - radius * radius;
+    if (c <= 0.0f) {
+        float distance = glm::length(relativePosition);
+        glm::vec3 normal = distance > 1e-8f ? relativePosition / distance : glm::vec3(1.0f, 0.0f, 0.0f);
+
+        CollisionPoint contact{};
+        contact.normal = normal;
+        contact.position = sphere.center + normal * sphere.radius;
+        contact.penetration = std::max(0.0f, sphere.radius - distance);
+        return {true, 0.0f, {contact}};
+    }
+
+    // Solve |relativePosition + relativeVelocity * t|^2 = radius^2
+    float a = glm::dot(relativeVelocity, relativeVelocity);
+    if (a < 1e-12f) return {};
+
+    float b = glm::dot(relativePosition, relativeVelocity);
+
+    bool movingAway = b >= 0.0f;
+    if (movingAway) return {};
+
+    float discriminant = b * b - a * c;
+    if (discriminant < 0.0f) return {};
+
+    float time = (-b - std::sqrt(discriminant)) / a;
+    if (time < 0.0f || time > maxTime) return {};
+
+    glm::vec3 relativeAtImpact = relativePosition + relativeVelocity * time;
+    float distance = glm::length(relativeAtImpact);
+    glm::vec3 normal = distance > 1e-8f ? relativeAtImpact / distance : -glm::normalize(relativeVelocity);
+
+    CollisionPoint contact{};
+    contact.normal = normal;
+    contact.position = sphere.center + sphereVelocity * time + normal * sphere.radius;
+    contact.penetration = 0.0f;
+
+    return {true, time, {contact}};
+}
+
+SweepResult sweepPointAndOBB(
+    const glm::vec3& point,
+    const glm::vec3& pointVelocity,
+    const OrientedBox& obb,
+    const glm::vec3& obbVelocity,
+    float maxTime,
+    float geometricTolerance
+) {
+    if (obb.isInvalid() || maxTime < 0.0f) return {};
+
+    glm::mat3 rotation = glm::mat3_cast(glm::normalize(obb.orientation));
+    glm::mat3 inverseRotation = glm::transpose(rotation);
+
+    BoundingBox localBounds{-obb.halfExtents, obb.halfExtents};
+    glm::vec3 localPoint = inverseRotation * (point - obb.center);
+    glm::vec3 localVelocity = inverseRotation * (pointVelocity - obbVelocity);
+
+    SweepResult result = sweepPointAndBounds(
+        localPoint, localVelocity, localBounds, glm::vec3(0.0f), maxTime, geometricTolerance
+    );
+    if (!result.hit) return {};
+
+    glm::vec3 worldOffset = obb.center + obbVelocity * result.timeOfImpact;
+    for (CollisionPoint& contact : result.collisionPoints) {
+        contact.position = rotation * contact.position + worldOffset;
+        contact.normal = rotation * contact.normal;
+    }
+
+    return result;
 }
 
 SweepResult sweepSphereAndBounds(

@@ -107,6 +107,22 @@ public:
 
     void query(const BoundingBox& bounds, std::function<void(Collider*)> callback) const override;
 
+    void querySegment(
+        const glm::vec3& start,
+        const glm::vec3& delta,
+        std::function<float(Renderable*, float)> callback
+    ) const override;
+
+    void querySegment(
+        const glm::vec3& start,
+        const glm::vec3& delta,
+        std::function<float(Collider*, float)> callback
+    ) const override;
+
+    // Exact line traces (filtered by collision channels) are done through physics(), not the scene
+    inline PhysicsSystem& physics() { return m_physics; }
+    inline const PhysicsSystem& physics() const { return m_physics; }
+
     void updateSpatialDirtyComponents();
 
     void update(float deltaTime) override;

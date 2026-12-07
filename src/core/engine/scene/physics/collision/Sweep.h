@@ -27,6 +27,24 @@ SweepResult sweepPointAndBounds(
     float geometricTolerance = 0.0f
 );
 
+SweepResult sweepPointAndSphere(
+    const glm::vec3& point,
+    const glm::vec3& pointVelocity,
+    const BoundingSphere& sphere,
+    const glm::vec3& sphereVelocity,
+    float maxTime,
+    float geometricTolerance = 0.0f
+);
+
+SweepResult sweepPointAndOBB(
+    const glm::vec3& point,
+    const glm::vec3& pointVelocity,
+    const OrientedBox& obb,
+    const glm::vec3& obbVelocity,
+    float maxTime,
+    float geometricTolerance = 0.0f
+);
+
 SweepResult sweepSphereAndBounds(
     const BoundingSphere& sphere,
     const glm::vec3& sphereVelocity,

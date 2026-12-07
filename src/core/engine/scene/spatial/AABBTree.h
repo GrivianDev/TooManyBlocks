@@ -26,7 +26,7 @@ private:
 
         int height;
 
-        // A leaf has no chilren, intermediates always have left + right children
+        // A leaf has no children, intermediates always have left + right children
         bool isLeaf() const { return left == INVALID_TREE_NODE; }
     };
 
@@ -389,6 +389,59 @@ public:
 
             stack.push_back(node.left);
             stack.push_back(node.right);
+        }
+    }
+
+    // Visits leaves touched by the segment from start to start + delta, roughly front to back.
+    // callback(object, maxFraction) returns the new max fraction of delta that is still traced:
+    // smaller values clip the segment, negative values abort.
+    void querySegment(const glm::vec3& start, const glm::vec3& delta, std::function<float(T, float)> callback) const {
+        if (m_root == INVALID_TREE_NODE) return;
+
+        float maxFraction = 1.0f;
+
+        struct Entry {
+            int node;
+            float entryFraction;
+        };
+
+        auto findEntryFraction = [&](int nodeId, float& entryFraction) {
+            entryFraction = 0.0f;
+            float exitFraction = maxFraction;
+            return m_nodes[nodeId].bounds.clipSegment(start, delta, entryFraction, exitFraction);
+        };
+
+        std::vector<Entry> stack;
+        stack.reserve(32);
+
+        float rootEntry;
+        if (findEntryFraction(m_root, rootEntry)) stack.push_back({m_root, rootEntry});
+
+        while (!stack.empty()) {
+            Entry entry = stack.back();
+            stack.pop_back();
+
+            bool clippedSincePushed = entry.entryFraction > maxFraction;
+            if (clippedSincePushed) continue;
+
+            const Node& node = m_nodes[entry.node];
+
+            if (node.isLeaf()) {
+                float newMaxFraction = callback(node.object, maxFraction);
+                if (newMaxFraction < 0.0f) return;
+                maxFraction = std::min(maxFraction, newMaxFraction);
+                continue;
+            }
+
+            float leftEntry, rightEntry;
+            bool hitsLeft = findEntryFraction(node.left, leftEntry);
+            bool hitsRight = findEntryFraction(node.right, rightEntry);
+
+            // The nearer child is pushed last so it is visited first
+            bool leftIsNearer = leftEntry <= rightEntry;
+            if (hitsLeft && !leftIsNearer) stack.push_back({node.left, leftEntry});
+            if (hitsRight) stack.push_back({node.right, rightEntry});
+            if (hitsLeft && leftIsNearer) stack.push_back({node.left, leftEntry});
         }
     }
 

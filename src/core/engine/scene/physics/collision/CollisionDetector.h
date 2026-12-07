@@ -5,6 +5,8 @@
 #include "engine/scene/physics/collision/Collision.h"
 #include "engine/scene/physics/collision/Sweep.h"
 
+class TerrainCollider;
+
 class CollisionDetector {
 private:
     float m_geometricTolerance;
@@ -31,6 +33,15 @@ private:
         float maxTime
     ) const;
 
+    SweepResult sweepPointTerrain(
+        const glm::vec3& point,
+        const glm::vec3& pointVelocity,
+        const TerrainCollider* terrain,
+        const glm::vec3& terrainVelocity,
+        float maxTime,
+        glm::ivec3* outBlock
+    ) const;
+
 public:
     CollisionDetector();
 
@@ -42,6 +53,15 @@ public:
         const Collider* b,
         const glm::vec3& velocityB,
         float maxTime
+    ) const;
+
+    SweepResult sweepPoint(
+        const glm::vec3& point,
+        const glm::vec3& pointVelocity,
+        const Collider* target,
+        const glm::vec3& targetVelocity,
+        float maxTime,
+        glm::ivec3* outBlock = nullptr
     ) const;
 
     inline float getGeometricTolerance() const { return m_geometricTolerance; }

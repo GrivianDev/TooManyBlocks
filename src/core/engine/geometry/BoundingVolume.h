@@ -4,6 +4,7 @@
 #include <cfloat>
 #include <glm/glm.hpp>
 #include <glm/gtc/constants.hpp>
+#include <utility>
 
 struct BoundingSphere {
     glm::vec3 center;
@@ -68,6 +69,28 @@ struct BoundingBox {
 
     inline glm::vec3 overlapWith(const BoundingBox& other) const {
         return glm::min(max, other.max) - glm::max(min, other.min);
+    }
+
+    // Narrows [tMin, tMax] of origin + direction * t to the part inside this box
+    inline bool clipSegment(const glm::vec3& origin, const glm::vec3& delta, float& tMin, float& tMax) const {
+        if (isInvalid()) return false;
+
+        for (int axis = 0; axis < 3; axis++) {
+            if (std::abs(delta[axis]) < 1e-12f) {
+                if (origin[axis] < min[axis] || origin[axis] > max[axis]) return false;
+                continue;
+            }
+
+            float inverseDirection = 1.0f / delta[axis];
+            float t1 = (min[axis] - origin[axis]) * inverseDirection;
+            float t2 = (max[axis] - origin[axis]) * inverseDirection;
+            if (t1 > t2) std::swap(t1, t2);
+
+            if (t1 > tMin) tMin = t1;
+            if (t2 < tMax) tMax = t2;
+            if (tMin > tMax) return false;
+        }
+        return true;
     }
 
     inline bool isInvalid() const { return *this == invalid(); }

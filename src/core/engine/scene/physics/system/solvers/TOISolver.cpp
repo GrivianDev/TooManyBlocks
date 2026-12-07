@@ -1,5 +1,6 @@
 #include "TOISolver.h"
 
+#include "Logger.h"
 #include "engine/scene/Scene.h"
 #include "engine/scene/physics/collision/CollisionResolve.h"
 #include "engine/scene/physics/collision/Sweep.h"
@@ -67,8 +68,12 @@ void TOISolver::updateGroundedStates(
     }
 
     for (const ActiveCollision& collision : impactCollision) {
-        if (collision.bodyA && collision.point.normal.y >= GROUND_NORMAL_THRESHOLD) collision.bodyA->setGrounded(true);
-        if (collision.bodyB && collision.point.normal.y <= -GROUND_NORMAL_THRESHOLD) collision.bodyB->setGrounded(true);
+        if (collision.bodyA && collision.point.normal.y >= GROUND_NORMAL_THRESHOLD) {
+            collision.bodyA->setGrounded(true);
+        };
+        if (collision.bodyB && collision.point.normal.y <= -GROUND_NORMAL_THRESHOLD) {
+            collision.bodyB->setGrounded(true);
+        }
     }
 }
 
@@ -197,7 +202,8 @@ void TOISolver::sweepOverlaps(const std::vector<Collider*>& colliders, float ste
             if (Collider::getCombinedCollisionResponse(*colliderA, *colliderB) != CollisionResponse::Overlap) return;
 
             // Already touched during an earlier step of this solve
-            if (m_sweptOverlapsFromPreviousSolve.find({colliderA, colliderB}) != m_sweptOverlapsFromPreviousSolve.end()) return;
+            if (m_sweptOverlapsFromPreviousSolve.find({colliderA, colliderB}) != m_sweptOverlapsFromPreviousSolve.end())
+                return;
 
             m_broadphaseCandidatesBuffer.push_back(colliderB);
         });
